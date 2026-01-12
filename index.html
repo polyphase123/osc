@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rikol MHO98 Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ch1-color: #ffeb3b;
+            --ch2-color: #00e5ff;
+            --ch3-color: #ff4081;
+            --ch4-color: #2979ff;
+            --la-color: #76ff03;
+            --math-color: #9c27b0;
+            --power-color: #ff9800;
+            --ref-color: #e0e0e0;
+            --panel-bg: #1a1a1a;
+            --screen-bg: #000000;
+        }
+
+        body {
+            background-color: #121212;
+            color: white;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* Knob Styling */
+        .knob-container {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 16px; 
+        }
+
+        .knob-ring {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: conic-gradient(from 0deg, #333 0%, #111 100%);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.1);
+            position: relative;
+            cursor: ns-resize;
+            transition: transform 0.1s;
+            border: 2px solid #333;
+        }
+        
+        .knob-ring.active-ch1 { border-color: var(--ch1-color); box-shadow: 0 0 8px var(--ch1-color); }
+        .knob-ring.active-ch2 { border-color: var(--ch2-color); box-shadow: 0 0 8px var(--ch2-color); }
+        .knob-ring.active-ch3 { border-color: var(--ch3-color); box-shadow: 0 0 8px var(--ch3-color); }
+        .knob-ring.active-ch4 { border-color: var(--ch4-color); box-shadow: 0 0 8px var(--ch4-color); }
+
+        .knob-cap {
+            width: 36px;
+            height: 36px;
+            background: radial-gradient(circle at 30% 30%, #444, #222);
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+
+        .knob-indicator {
+            width: 4px;
+            height: 4px;
+            background: white;
+            border-radius: 50%;
+            position: absolute;
+            top: 4px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        
+        /* Floating Value Tooltip for Knobs */
+        #knob-value-tip {
+            position: fixed; /* Changed to fixed to avoid clipping */
+            background: rgba(0, 0, 0, 0.9);
+            border: 1px solid #00e5ff;
+            color: #00e5ff;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-family: 'Roboto Mono', monospace;
+            font-size: 12px;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 10000;
+            white-space: nowrap;
+            display: none;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+
+        /* Detailed Info Tooltip */
+        #info-tooltip {
+            position: fixed; /* Changed to fixed to avoid clipping */
+            background: rgba(20, 25, 30, 0.98);
+            border-left: 4px solid #00e5ff;
+            color: #eee;
+            padding: 12px;
+            border-radius: 4px;
+            font-family: 'Inter', sans-serif;
+            font-size: 11px;
+            pointer-events: none;
+            z-index: 10001; /* High z-index */
+            width: 280px;
+            display: none;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            backdrop-filter: blur(4px);
+            line-height: 1.4;
+        }
+        #info-tooltip h4 {
+            color: #00e5ff;
+            font-weight: 800;
+            font-size: 13px;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 4px;
+        }
+        #info-tooltip .section-title {
+            color: #aaa;
+            font-weight: 700;
+            font-size: 10px;
+            margin-top: 8px;
+            margin-bottom: 2px;
+            text-transform: uppercase;
+        }
+        #info-tooltip .section-content { color: #ccc; }
+
+        /* Screen Styling */
+        #scope-screen {
+            background-color: var(--screen-bg);
+            border-radius: 4px;
+            cursor: crosshair;
+        }
+        .screen-off { background-color: #050505 !important; }
+        .screen-off * { display: none !important; }
+
+        .soft-btn {
+            background: linear-gradient(180deg, #333, #222);
+            border: 1px solid #444;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 2px 4px rgba(0,0,0,0.5);
+            transition: all 0.1s;
+        }
+        .soft-btn:active {
+            background: #111;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+            transform: translateY(1px);
+        }
+
+        /* Menu Button Styling */
+        .menu-btn {
+            height: 36px;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            color: #ccc;
+            background: transparent;
+            border-right: 3px solid transparent;
+            cursor: pointer;
+            transition: background 0.2s;
+            position: relative;
+            flex-shrink: 0;
+        }
+        .menu-btn:hover { background: #333; }
+        .menu-btn.active { border-right-color: #00e5ff; background: #222; color: white; font-weight: bold; }
+        .menu-btn.active::after {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background-color: #00e5ff;
+        }
+        .menu-btn i { font-size: 14px; }
+
+        .ch-btn {
+            width: 36px;
+            height: 24px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: 1px solid #444;
+            background: #222;
+            color: #666;
+            margin: 2px;
+        }
+        .ch-btn.on.ch1 { background: var(--ch1-color); color: black; box-shadow: 0 0 5px var(--ch1-color); }
+        .ch-btn.on.ch2 { background: var(--ch2-color); color: black; box-shadow: 0 0 5px var(--ch2-color); }
+        .ch-btn.on.ch3 { background: var(--ch3-color); color: black; box-shadow: 0 0 5px var(--ch3-color); }
+        .ch-btn.on.ch4 { background: var(--ch4-color); color: black; box-shadow: 0 0 5px var(--ch4-color); }
+
+        .led {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #333;
+            margin-right: 6px;
+        }
+        .led.on { background-color: #00e676; box-shadow: 0 0 4px #00e676; }
+        .led.stop { background-color: #ff1744; box-shadow: 0 0 4px #ff1744; }
+        .led.off { background-color: #111; box-shadow: none; }
+        
+        /* Popup Window Styling */
+        .feature-popup, .settings-popup {
+            position: fixed; /* Fixed to break out of overflow */
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(20, 20, 20, 0.95);
+            border: 1px solid #444;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.9);
+            padding: 1rem;
+            border-radius: 8px;
+            z-index: 10002;
+            max-width: 300px;
+            text-align: left;
+            pointer-events: auto;
+            backdrop-filter: blur(5px);
+            animation: popIn 0.2s ease-out;
+        }
+        .feature-popup h3, .settings-popup h3 {
+            color: #00e5ff;
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            border-bottom: 1px solid #333;
+            padding-bottom: 4px;
+        }
+        .feature-popup p, .settings-popup p {
+            font-size: 0.8rem;
+            color: #ccc;
+            line-height: 1.4;
+            margin-bottom: 0.5rem;
+        }
+        .feature-popup .close-btn, .settings-popup .close-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            color: #666;
+            cursor: pointer;
+        }
+        .feature-popup .close-btn:hover { color: white; }
+
+        /* Settings Form Styles */
+        .settings-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 11px;
+            color: #ccc;
+        }
+        .settings-row select, .settings-row input {
+            background: #111;
+            border: 1px solid #444;
+            color: white;
+            padding: 2px 4px;
+            border-radius: 2px;
+            width: 100px;
+        }
+
+        @keyframes popIn {
+            0% { transform: translate(-50%, -45%); opacity: 0; }
+            100% { transform: translate(-50%, -50%); opacity: 1; }
+        }
+
+        .toast { animation: fadeInOut 2s forwards; }
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: translateY(-10px); }
+            10% { opacity: 1; transform: translateY(0); }
+            90% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(-10px); }
+        }
+        
+        /* Tutorial Styles */
+        .tutorial-highlight {
+            position: fixed;
+            border: 3px solid #00e5ff;
+            border-radius: 8px;
+            box-shadow: 0 0 15px #00e5ff, inset 0 0 10px rgba(0, 229, 255, 0.3);
+            pointer-events: none;
+            z-index: 9998;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        .tutorial-box {
+            position: fixed;
+            background: rgba(10, 10, 10, 0.95);
+            border: 1px solid #00e5ff;
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            z-index: 9999;
+            width: 300px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.9);
+            transition: all 0.3s ease;
+        }
+        .tutorial-box h4 {
+            color: #00e5ff;
+            font-size: 1.1em;
+            font-weight: bold;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+        .tutorial-box p {
+            font-size: 0.9em;
+            color: #ddd;
+            line-height: 1.5;
+            margin-bottom: 15px;
+        }
+        .tutorial-box button {
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 0.8em;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        
+        /* Power Button */
+        .power-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #333 40%, #111 90%);
+            border: 2px solid #444;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #666;
+            cursor: pointer;
+            box-shadow: 0 4px 5px rgba(0,0,0,0.5);
+            transition: all 0.2s;
+        }
+        .power-btn:hover { color: #fff; border-color: #666; }
+        .power-btn:active { transform: translateY(1px); box-shadow: 0 2px 3px rgba(0,0,0,0.5); }
+        .power-btn.on { color: #00e676; text-shadow: 0 0 5px #00e676; border-color: #00e676; }
+        
+        /* History Slider */
+        #history-bar {
+            position: absolute;
+            top: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60%;
+            height: 40px;
+            background: rgba(0,0,0,0.8);
+            border: 1px solid #444;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            z-index: 50;
+        }
+        input[type=range] { width: 100%; accent-color: #00e5ff; }
+        
+        .val-display {
+            font-family: 'Roboto Mono', monospace;
+            font-size: 10px;
+            margin-top: 4px;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col bg-zinc-900">
+
+    <!-- Top Bar -->
+    <div class="h-10 bg-black flex items-center justify-between px-4 border-b border-zinc-800" id="top-bar">
+        <div class="flex items-center gap-4">
+            <span class="text-2xl font-bold tracking-tighter italic">RIKOL</span>
+            <span class="text-zinc-400 text-sm font-mono">MHO98 <span class="text-xs border border-zinc-600 px-1 rounded text-yellow-500">12-bit</span></span>
+        </div>
+        <div class="text-xs text-zinc-500 flex gap-4 items-center">
+            <span>2026-01-10 14:55:22</span>
+            <span id="afg-status" class="text-zinc-600 hidden md:inline">AFG: OFF</span>
+            <span id="fft-status" class="text-zinc-600 hidden md:inline">FFT: OFF</span>
+            <span class="text-zinc-400 font-semibold border-l border-zinc-700 pl-4">Developed by: Franz Xyrlo Tobias</span>
+        </div>
+    </div>
+
+    <!-- Main Body -->
+    <div class="flex-1 flex overflow-hidden">
+        
+        <!-- Left: Screen + Menu -->
+        <div class="flex-1 flex flex-col relative bg-black p-2">
+            
+            <!-- Screen Top Status -->
+            <div id="screen-status-bar" class="h-8 flex items-center justify-between px-2 bg-zinc-900/50 text-xs font-mono text-white border-b border-zinc-800 absolute top-2 left-2 right-16 z-10 pointer-events-none">
+                <div class="flex items-center gap-4">
+                    <div class="flex items-center text-green-400 font-bold"><span class="mr-2">TD</span> <span id="trigger-state-text">Trig'd</span></div>
+                    <div id="timebase-text">200.0us/</div>
+                    <div id="delay-text" class="text-zinc-400">D: 0.00s</div>
+                    <div id="search-mark" class="hidden text-white"><i class="fas fa-caret-down"></i></div>
+                </div>
+                <div class="flex items-center gap-4">
+                    <span id="sample-rate">2.50GSa/s</span>
+                    <span id="memory-depth">100Mpts</span>
+                </div>
+            </div>
+
+            <!-- Canvas Container -->
+            <div id="screen-container" class="relative flex-1 bg-black border border-zinc-700 rounded-lg overflow-hidden flex flex-col">
+                <!-- Deep Memory Navigation Bar -->
+                <canvas id="nav-canvas" class="w-full h-8 bg-zinc-900 border-b border-zinc-800 cursor-ew-resize" data-tooltip="nav-bar"></canvas>
+                
+                <div class="relative flex-1 overflow-hidden cursor-crosshair">
+                    <canvas id="scope-screen" class="w-full h-full block" onmousedown="handleCanvasClick(event)"></canvas>
+                    
+                    <!-- Knob Value Tooltip (Persistent Instant Feedback) -->
+                    <div id="knob-value-tip">0.00 V</div>
+                    
+                    <!-- Extensive Info Tooltip (Hover) -->
+                    <div id="info-tooltip">
+                        <h4 id="info-title">Title</h4>
+                        <div class="section-title">How to Use</div>
+                        <div class="section-content" id="info-use">Description...</div>
+                        <div class="section-title">Real World Application</div>
+                        <div class="section-content" id="info-app">Context...</div>
+                    </div>
+
+                    <!-- Math Input Overlay -->
+                    <div id="math-input" class="hidden absolute top-10 left-1/2 -translate-x-1/2 bg-zinc-900 border border-purple-500 p-2 rounded shadow-lg z-50">
+                        <div class="text-xs text-purple-400 mb-1">Math Formula (CH1, CH2, + - * /)</div>
+                        <div class="flex gap-2">
+                            <input type="text" id="math-formula-text" value="(CH1 - CH2) * 2" class="bg-black border border-zinc-600 text-white text-xs px-2 py-1 rounded w-48 font-mono">
+                            <button onclick="updateMathFormula()" class="bg-purple-600 text-white text-xs px-2 py-1 rounded">Apply</button>
+                            <button onclick="document.getElementById('math-input').classList.add('hidden')" class="text-zinc-400 text-xs px-1"><i class="fas fa-times"></i></button>
+                        </div>
+                    </div>
+                    
+                    <!-- History Slider Overlay -->
+                    <div id="history-bar" class="hidden">
+                        <span class="text-xs text-zinc-400 mr-2 whitespace-nowrap">History: -50ms</span>
+                        <input type="range" min="0" max="100" value="100" class="flex-1">
+                        <button onclick="document.getElementById('history-bar').classList.add('hidden')" class="ml-2 text-zinc-400 hover:text-white"><i class="fas fa-times"></i></button>
+                    </div>
+                    
+                    <!-- General Feature Settings Modal (Dynamic) -->
+                    <div id="feature-settings-modal" class="hidden settings-popup border-l-4 border-l-blue-500">
+                        <i class="fas fa-times close-btn" onclick="this.parentElement.classList.add('hidden')"></i>
+                        <h3 id="feat-settings-title">Feature Settings</h3>
+                        <div id="feat-settings-content">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+                    
+                    <!-- Channel Settings Modal -->
+                    <div id="channel-settings-modal" class="hidden settings-popup border-l-4 border-l-[var(--border-color)]">
+                        <i class="fas fa-times close-btn" onclick="this.parentElement.classList.add('hidden')"></i>
+                        <h3 id="ch-settings-title">CH1 Settings</h3>
+                        <div class="settings-row">
+                            <span>Coupling:</span>
+                            <select id="ch-coupling" onchange="updateChannelSettings()">
+                                <option value="DC">DC</option>
+                                <option value="AC">AC</option>
+                                <option value="GND">GND</option>
+                            </select>
+                        </div>
+                        <div class="settings-row">
+                            <span>BW Limit (20M):</span>
+                            <input type="checkbox" id="ch-bw" onchange="updateChannelSettings()">
+                        </div>
+                        <div class="settings-row">
+                            <span>Probe:</span>
+                            <select id="ch-probe" onchange="updateChannelSettings()">
+                                <option value="1">1X</option>
+                                <option value="10">10X</option>
+                                <option value="100">100X</option>
+                            </select>
+                        </div>
+                        <div class="settings-row">
+                            <span>Invert:</span>
+                            <input type="checkbox" id="ch-invert" onchange="updateChannelSettings()">
+                        </div>
+                    </div>
+
+                    <!-- Trigger Settings Modal -->
+                    <div id="trigger-settings-modal" class="hidden settings-popup border-l-4 border-l-orange-500">
+                        <i class="fas fa-times close-btn" onclick="this.parentElement.classList.add('hidden')"></i>
+                        <h3>Trigger Menu</h3>
+                        <div class="settings-row">
+                            <span>Type:</span>
+                            <select id="trig-type" onchange="updateTriggerSettings()">
+                                <option value="Edge">Edge</option>
+                                <option value="Pulse">Pulse</option>
+                                <option value="Video">Video</option>
+                                <option value="Slope">Slope</option>
+                            </select>
+                        </div>
+                        <div class="settings-row">
+                            <span>Source:</span>
+                            <select id="trig-source" onchange="updateTriggerSettings()">
+                                <option value="1">CH1</option>
+                                <option value="2">CH2</option>
+                                <option value="3">CH3</option>
+                                <option value="4">CH4</option>
+                                <option value="AC">AC Line</option>
+                            </select>
+                        </div>
+                        <div class="settings-row">
+                            <span>Slope:</span>
+                            <select id="trig-slope" onchange="updateTriggerSettings()">
+                                <option value="Rising">Rising</option>
+                                <option value="Falling">Falling</option>
+                                <option value="Either">Either</option>
+                            </select>
+                        </div>
+                        <div class="settings-row">
+                            <span>Sweep:</span>
+                            <select id="trig-sweep" onchange="updateTriggerSettings()">
+                                <option value="Auto">Auto</option>
+                                <option value="Normal">Normal</option>
+                                <option value="Single">Single</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- OSD Bottom Measurements -->
+                    <div class="absolute bottom-0 left-0 right-14 bg-black/80 backdrop-blur-sm border-t border-zinc-800 p-1 flex gap-4 overflow-x-auto text-xs font-mono" id="measurements-bar"></div>
+                    
+                    <!-- Cursor Info Overlay -->
+                    <div id="cursor-info" class="hidden absolute top-10 left-2 bg-black/70 p-2 rounded border border-zinc-700 text-xs font-mono text-zinc-300 pointer-events-none">
+                        AX: <span id="cur-ax">0.0us</span><br>
+                        BX: <span id="cur-bx">0.0us</span><br>
+                        ΔX: <span id="cur-dx">0.0us</span><br>
+                        1/ΔX: <span id="cur-freq">0.0Hz</span>
+                    </div>
+                    
+                    <!-- DVM Overlay -->
+                    <div id="dvm-overlay" class="hidden absolute top-10 right-20 bg-blue-900/90 border-2 border-blue-400 rounded p-2 text-center pointer-events-none shadow-lg">
+                        <div class="text-[10px] text-blue-200 font-bold">DVM CH1 (DC)</div>
+                        <div class="text-3xl font-mono text-white font-bold" id="dvm-val">0.000 V</div>
+                    </div>
+                    
+                    <!-- Harmonics Table -->
+                    <div id="harmonics-table" class="hidden absolute bottom-10 right-20 bg-zinc-900/90 border border-zinc-600 p-2 rounded text-[10px] font-mono shadow-lg pointer-events-none">
+                        <table class="text-white w-32 text-right">
+                            <tr class="text-zinc-400"><th>Order</th><th>Freq</th><th>dBc</th></tr>
+                            <tr><td>1st</td><td>1.0k</td><td>0.0</td></tr>
+                            <tr><td>2nd</td><td>2.0k</td><td>-45.2</td></tr>
+                            <tr><td>3rd</td><td>3.0k</td><td>-52.1</td></tr>
+                            <tr><td>4th</td><td>4.0k</td><td>-68.5</td></tr>
+                        </table>
+                    </div>
+
+                    <!-- Right Side Touch Menu (Scrollable) -->
+                    <div id="side-menu" class="absolute top-0 right-0 bottom-0 w-14 bg-zinc-900/95 border-l border-zinc-700 flex flex-col py-1 z-20 overflow-y-auto scrollbar-hide">
+                        <!-- Basic Modes -->
+                        <div onclick="toggleMode('scope')" class="menu-btn active" id="btn-scope" data-tooltip="scope"><i class="fas fa-wave-square"></i></div>
+                        
+                        <!-- Signal Integrity -->
+                        <div onclick="toggleMode('pam4')" class="menu-btn" id="btn-pam4" data-tooltip="pam4"><span class="font-bold text-[8px]">PAM4</span></div>
+                        <div onclick="toggleMode('eye')" class="menu-btn" id="btn-eye" data-tooltip="eye" oncontextmenu="openFeatureSettings('eye'); return false;"><span class="font-bold text-[8px]">EYE</span></div>
+                        <div onclick="toggleMode('tie')" class="menu-btn" id="btn-tie" data-tooltip="tie"><span class="font-bold text-[8px]">TIE</span></div>
+                        <div onclick="toggleMode('bath')" class="menu-btn" id="btn-bath" data-tooltip="bath"><i class="fas fa-water"></i></div>
+                        
+                        <!-- New Signal Integrity/Advanced -->
+                        <div onclick="toggleFeature('jitter')" class="menu-btn" id="btn-jitter" data-tooltip="jitter" oncontextmenu="openFeatureSettings('jitter'); return false;"><span class="font-bold text-[8px]">JITTER</span></div>
+                        <div onclick="toggleFeature('cdr')" class="menu-btn" id="btn-cdr" data-tooltip="cdr"><span class="font-bold text-[8px]">CDR</span></div>
+                        <div onclick="toggleMode('pi')" class="menu-btn" id="btn-pi" data-tooltip="pi"><span class="font-bold text-[8px]">PI</span></div>
+                        <div onclick="toggleMode('ddr')" class="menu-btn" id="btn-ddr" data-tooltip="ddr"><span class="font-bold text-[8px]">DDR</span></div>
+                        
+                        <div class="w-full h-px bg-zinc-700 my-1 flex-shrink-0"></div>
+                        
+                        <!-- RF/Freq -->
+                        <div onclick="toggleMode('rtsa')" class="menu-btn" id="btn-rtsa" data-tooltip="rtsa" oncontextmenu="openFeatureSettings('rtsa'); return false;"><span class="font-bold text-[8px]">RTSA</span></div>
+                        <div onclick="toggleMode('spect')" class="menu-btn" id="btn-spect" data-tooltip="spect"><i class="fas fa-stream"></i></div>
+                        <div onclick="toggleMode('evm')" class="menu-btn" id="btn-evm" data-tooltip="evm"><i class="fas fa-braille"></i></div>
+                        <div onclick="toggleMode('bode')" class="menu-btn" id="btn-bode" data-tooltip="bode" oncontextmenu="openFeatureSettings('bode'); return false;"><span class="font-bold text-[8px]">BODE</span></div>
+                        <div onclick="toggleFeature('fft')" class="menu-btn" id="btn-fft" data-tooltip="fft" oncontextmenu="openFeatureSettings('fft'); return false;"><span class="font-bold text-[8px]">FFT</span></div>
+                        
+                        <!-- New RF -->
+                        <div onclick="toggleMode('radar')" class="menu-btn" id="btn-radar" data-tooltip="radar"><i class="fas fa-satellite-dish"></i></div>
+                        <div onclick="toggleMode('optical')" class="menu-btn" id="btn-optical" data-tooltip="optical"><i class="fas fa-eye-dropper"></i></div>
+                        <div onclick="toggleMode('sparam')" class="menu-btn" id="btn-sparam" data-tooltip="sparam"><span class="font-bold text-[8px]">S-PAR</span></div>
+
+                        <div class="w-full h-px bg-zinc-700 my-1 flex-shrink-0"></div>
+                        
+                        <!-- Tools & Overlays -->
+                        <div onclick="toggleFeature('cursor')" class="menu-btn" id="btn-cursor" data-tooltip="cursor"><i class="fas fa-i-cursor"></i></div>
+                        <div onclick="toggleFeature('math')" class="menu-btn" id="btn-math" data-tooltip="math"><span class="font-bold text-[8px]">MATH</span></div>
+                        <div onclick="toggleFeature('power')" class="menu-btn" id="btn-power" data-tooltip="power" oncontextmenu="openFeatureSettings('power'); return false;"><i class="fas fa-bolt"></i></div>
+                        <div onclick="toggleFeature('hist')" class="menu-btn" id="btn-hist" data-tooltip="hist"><i class="fas fa-chart-bar"></i></div>
+                        <div onclick="toggleFeature('harm')" class="menu-btn" id="btn-harm" data-tooltip="harm"><span class="font-bold text-[8px]">HARM</span></div>
+                        
+                        <!-- New Tools -->
+                        <div onclick="toggleFeature('limit')" class="menu-btn" id="btn-limit" data-tooltip="limit" oncontextmenu="openFeatureSettings('limit'); return false;"><i class="fas fa-tasks"></i></div>
+                        <div onclick="toggleFeature('filter')" class="menu-btn" id="btn-filter" data-tooltip="filter"><i class="fas fa-filter"></i></div>
+                        <div onclick="toggleFeature('envelope')" class="menu-btn" id="btn-envelope" data-tooltip="envelope"><i class="fas fa-envelope-open-text"></i></div>
+
+                        <div class="w-full h-px bg-zinc-700 my-1 flex-shrink-0"></div>
+                        
+                        <!-- Advanced Debug -->
+                        <div onclick="toggleFeature('history')" class="menu-btn" id="btn-history" data-tooltip="history" oncontextmenu="openFeatureSettings('history'); return false;"><i class="fas fa-history"></i></div>
+                        <div onclick="toggleFeature('fault')" class="menu-btn" id="btn-fault" data-tooltip="fault"><i class="fas fa-bug"></i></div>
+                        <div onclick="toggleFeature('comp')" class="menu-btn" id="btn-comp" data-tooltip="comp"><i class="fas fa-clipboard-check"></i></div>
+                        <div onclick="toggleMode('multi')" class="menu-btn" id="btn-multi" data-tooltip="multi"><i class="fas fa-grip-lines"></i></div>
+                        
+                        <div class="w-full h-px bg-zinc-700 my-1 flex-shrink-0"></div>
+
+                        <!-- Triggers/PassFail -->
+                        <div onclick="toggleFeature('zone')" class="menu-btn" id="btn-zone" data-tooltip="zone"><i class="fas fa-vector-square"></i></div>
+                        <div onclick="toggleFeature('mask')" class="menu-btn" id="btn-mask" data-tooltip="mask" oncontextmenu="openFeatureSettings('mask'); return false;"><i class="fas fa-draw-polygon"></i></div>
+                        <div onclick="toggleFeature('search')" class="menu-btn" id="btn-search" data-tooltip="search"><i class="fas fa-search"></i></div>
+
+                        <!-- Utilities -->
+                        <div onclick="toggleFeature('persist')" class="menu-btn" id="btn-persist" data-tooltip="persist"><i class="fas fa-eye"></i></div>
+                        <div onclick="toggleFeature('grading')" class="menu-btn" id="btn-grading" data-tooltip="grading"><i class="fas fa-fire"></i></div>
+                        <div onclick="toggleFeature('zoom')" class="menu-btn" id="btn-zoom" data-tooltip="zoom"><i class="fas fa-search-plus"></i></div>
+                        <div onclick="toggleFeature('eq')" class="menu-btn" id="btn-eq" data-tooltip="eq"><span class="font-bold text-[8px]">EQ</span></div>
+                        <div onclick="toggleFeature('deemb')" class="menu-btn" id="btn-deemb" data-tooltip="deemb"><span class="font-bold text-[8px]">DE-EM</span></div>
+                        <div onclick="toggleFeature('xtalk')" class="menu-btn" id="btn-xtalk" data-tooltip="xtalk"><span class="font-bold text-[8px]">XTALK</span></div>
+                        
+                        <div class="flex-1"></div>
+                        <!-- AFG Shortcut -->
+                        <div onclick="toggleFeature('afg')" class="menu-btn" id="btn-afg" data-tooltip="afg" oncontextmenu="openFeatureSettings('afg'); return false;"><span class="font-bold text-[8px]">AFG</span></div>
+                        <div class="menu-btn" onclick="openManual()" title="User Manual" data-tooltip="manual"><i class="fas fa-book"></i></div>
+                        <div class="menu-btn" onclick="document.getElementById('help-modal').classList.remove('hidden')" data-tooltip="help"><i class="fas fa-question"></i></div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Right: Control Panel (Hardware) -->
+        <div class="w-64 bg-zinc-800 border-l border-black shadow-xl flex flex-col p-2 select-none relative z-30">
+            
+            <!-- Run/Stop Area -->
+            <div id="run-area" class="flex justify-between items-center mb-4 bg-zinc-900 p-2 rounded border border-zinc-700">
+                <div class="flex flex-col items-center">
+                    <div id="run-led" class="led on mb-1"></div>
+                    <button onclick="toggleRun()" class="soft-btn px-2 py-1 rounded text-[10px] font-bold text-green-500 w-16" data-tooltip="runstop">RUN/STOP</button>
+                </div>
+                <div class="flex flex-col items-center">
+                    <div class="led mb-1" style="background-color: #d32f2f;"></div>
+                    <button class="soft-btn px-2 py-1 rounded text-[10px] font-bold text-red-400 w-16" data-tooltip="single">SINGLE</button>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <button class="soft-btn px-2 py-1 rounded text-[10px] text-white w-12" data-tooltip="auto">AUTO</button>
+                    <button onclick="resetSimulator()" class="soft-btn px-2 py-1 rounded text-[8px] text-yellow-500 w-12 border border-zinc-600 hover:border-yellow-500" data-tooltip="default">Reset</button>
+                </div>
+            </div>
+
+            <!-- Vertical Controls -->
+            <div id="vert-area" class="bg-zinc-700/30 rounded p-2 mb-2 border border-zinc-700">
+                <div class="text-[10px] font-bold text-zinc-400 mb-2 uppercase tracking-wider text-center">Vertical</div>
+                
+                <div class="flex justify-between mb-2">
+                    <!-- Position Knob -->
+                    <div class="knob-container">
+                        <div class="knob-ring" id="knob-vert-pos" onmousedown="startDrag(event, 'vertPos')" data-tooltip="vertPos">
+                            <div class="knob-cap"><div class="knob-indicator"></div></div>
+                        </div>
+                        <span class="text-[9px] mt-1 text-zinc-400">POSITION</span>
+                        <div id="val-vert-pos" class="val-display text-[#00e5ff]">0.00 V</div>
+                    </div>
+
+                    <!-- Scale Knob -->
+                    <div class="knob-container">
+                        <div class="knob-ring scale-knob" id="knob-vert-scale" onmousedown="startDrag(event, 'vertScale')" data-tooltip="vertScale">
+                            <div class="knob-cap"><div class="knob-indicator"></div></div>
+                        </div>
+                        <span class="text-[9px] mt-1 text-zinc-400">SCALE</span>
+                        <div id="val-vert-scale" class="val-display text-[#00e5ff]">1.00 V/</div>
+                    </div>
+                </div>
+
+                <!-- Channel Buttons -->
+                <div id="ch-buttons" class="grid grid-cols-4 gap-1">
+                    <button class="ch-btn on ch1" onclick="toggleChannel(1)" oncontextmenu="openChannelMenu(1); return false;" data-tooltip="ch1">1</button>
+                    <button class="ch-btn ch2" onclick="toggleChannel(2)" oncontextmenu="openChannelMenu(2); return false;" data-tooltip="ch2">2</button>
+                    <button class="ch-btn ch3" onclick="toggleChannel(3)" oncontextmenu="openChannelMenu(3); return false;" data-tooltip="ch3">3</button>
+                    <button class="ch-btn ch4" onclick="toggleChannel(4)" oncontextmenu="openChannelMenu(4); return false;" data-tooltip="ch4">4</button>
+                </div>
+                <div class="mt-2 text-center text-[10px] text-zinc-500">Right-Click for Menu</div>
+            </div>
+
+            <!-- Horizontal Controls -->
+            <div id="hor-area" class="bg-zinc-700/30 rounded p-2 mb-2 border border-zinc-700">
+                <div class="text-[10px] font-bold text-zinc-400 mb-2 uppercase tracking-wider text-center">Horizontal</div>
+                
+                <div class="flex justify-between">
+                    <div class="knob-container">
+                        <div class="knob-ring" id="knob-hor-pos" onmousedown="startDrag(event, 'horPos')" data-tooltip="horPos">
+                            <div class="knob-cap"><div class="knob-indicator"></div></div>
+                        </div>
+                        <span class="text-[9px] mt-1 text-zinc-400">POSITION</span>
+                        <div id="val-hor-pos" class="val-display text-white">0.00 s</div>
+                    </div>
+
+                    <div class="knob-container">
+                        <div class="knob-ring" id="knob-hor-scale" onmousedown="startDrag(event, 'horScale')" data-tooltip="horScale">
+                            <div class="knob-cap"><div class="knob-indicator"></div></div>
+                        </div>
+                        <span class="text-[9px] mt-1 text-zinc-400">SCALE</span>
+                        <div id="val-hor-scale" class="val-display text-white">200 us/</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Trigger Controls -->
+            <div id="trig-area" class="bg-zinc-700/30 rounded p-2 mb-2 border border-zinc-700 flex-1">
+                <div class="text-[10px] font-bold text-zinc-400 mb-2 uppercase tracking-wider text-center">Trigger</div>
+                
+                <div class="flex justify-center mb-2">
+                    <div class="knob-container">
+                        <div class="knob-ring active-ch1" id="knob-trig-lvl" onmousedown="startDrag(event, 'trigLvl')" data-tooltip="trigLvl">
+                            <div class="knob-cap"><div class="knob-indicator"></div></div>
+                        </div>
+                        <span class="text-[9px] mt-1 text-zinc-400">LEVEL</span>
+                        <div id="val-trig-lvl" class="val-display text-[#ff9800]">0.00 V</div>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-2 mt-2">
+                    <button class="soft-btn text-[10px] text-white py-1 rounded" onclick="openTriggerMenu()" data-tooltip="trigMenu">Menu</button>
+                    <button class="soft-btn text-[10px] text-white py-1 rounded" onclick="forceTrigger()" data-tooltip="trigForce">Force</button>
+                </div>
+            </div>
+
+            <!-- Power Button / Bottom Area -->
+            <div class="mt-auto flex justify-between items-center px-2 pt-2 border-t border-zinc-700">
+                 <button id="power-btn" class="power-btn on" onclick="togglePower()" title="Power On/Off" data-tooltip="powerBtn"><i class="fas fa-power-off"></i></button>
+                 <div class="flex gap-2">
+                     <button class="text-zinc-500 hover:text-white" onclick="saveScreen()" title="Screen Capture" data-tooltip="screenshot"><i class="fas fa-camera"></i></button>
+                     <button class="text-zinc-500 hover:text-white" onclick="document.getElementById('help-modal').classList.remove('hidden')" data-tooltip="help"><i class="fas fa-question-circle"></i></button>
+                 </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Help Modal (Quick Guide) -->
+    <div id="help-modal" class="fixed inset-0 bg-black/80 z-50 flex items-center justify-center hidden">
+        <div class="bg-zinc-900 border border-zinc-700 p-6 rounded-lg max-w-lg text-center shadow-2xl overflow-y-auto max-h-[80vh] relative">
+            <button class="absolute top-2 right-4 text-zinc-500 hover:text-white" onclick="document.getElementById('help-modal').classList.add('hidden')"><i class="fas fa-times"></i></button>
+            <h2 class="text-xl font-bold mb-4 text-white border-b border-zinc-700 pb-2">Rikol MHO98 Simulator</h2>
+            
+            <div class="mb-4 flex flex-col gap-2">
+                <button onclick="startTutorial()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-6 rounded-full shadow-lg transition-all transform hover:scale-105">
+                    <i class="fas fa-play-circle mr-2"></i> Start Interactive Tutorial
+                </button>
+                <button onclick="openManual()" class="bg-zinc-700 hover:bg-zinc-600 text-white font-bold py-2 px-6 rounded-full shadow-lg transition-all transform hover:scale-105">
+                     <i class="fas fa-book mr-2"></i> Open User Manual
+                </button>
+            </div>
+
+            <div class="text-left text-xs text-zinc-300 space-y-4">
+                <div>
+                    <h3 class="font-bold text-blue-400 mb-1">Quick Guide</h3>
+                    <p>• <strong>Knobs:</strong> Drag <strong>UP/DOWN</strong> to adjust values.</p>
+                    <p>• <strong>Channels:</strong> Click CH 1-4 buttons to select. <strong>Right-Click</strong> for Settings.</p>
+                    <p>• <strong>Nav Bar:</strong> Drag the top bar to scroll deep memory.</p>
+                    <p>• <strong>Advanced:</strong> <strong>Right-Click</strong> menu buttons (FFT, AFG, Mask) for config.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- User Manual Modal -->
+    <div id="manual-modal" class="fixed inset-0 bg-black/90 z-[60] flex items-center justify-center hidden">
+        <div class="bg-zinc-800 border border-zinc-600 w-full max-w-4xl h-[85vh] rounded-lg shadow-2xl flex flex-col relative">
+            <div class="flex justify-between items-center p-4 border-b border-zinc-600 bg-zinc-900 rounded-t-lg">
+                <div class="flex items-center gap-2">
+                    <i class="fas fa-book text-blue-400"></i>
+                    <h2 class="text-lg font-bold text-white">MHO98 User Manual</h2>
+                </div>
+                <button onclick="document.getElementById('manual-modal').classList.add('hidden')" class="text-zinc-400 hover:text-white"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto p-6 text-zinc-300 space-y-8 font-sans">
+                <!-- Implied Manual Content -->
+                <div class="bg-zinc-900 p-4 border-t border-zinc-600 text-center text-xs text-zinc-500 rounded-b-lg">
+                    RIKOL MHO98 Simulator Reference Manual - v1.3
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-10 left-1/2 -translate-x-1/2 z-50 pointer-events-none"></div>
+
+    <!-- Tutorial Elements (Dynamic) -->
+    <div id="tutorial-layer" class="hidden">
+        <div id="tut-highlight" class="tutorial-highlight"></div>
+        <div id="tut-box" class="tutorial-box">
+            <h4 id="tut-title">Title</h4>
+            <p id="tut-text">Description goes here.</p>
+            <div class="flex justify-between mt-4">
+                <button onclick="endTutorial()" class="bg-transparent text-zinc-400 hover:text-white border border-zinc-600">Skip</button>
+                <button onclick="nextStep()" class="bg-blue-600 hover:bg-blue-500 text-white">Next <i class="fas fa-arrow-right ml-1"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Configuration & State ---
+        const canvas = document.getElementById('scope-screen');
+        const ctx = canvas.getContext('2d');
+        const navCanvas = document.getElementById('nav-canvas');
+        const navCtx = navCanvas.getContext('2d');
+        const popupContainer = document.getElementById('popup-container');
+        
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playClick() { if(!isPoweredOn || audioCtx.state==='suspended') audioCtx.resume(); const osc=audioCtx.createOscillator(),g=audioCtx.createGain(); osc.connect(g); g.connect(audioCtx.destination); osc.frequency.value=800; g.gain.setValueAtTime(0.1,audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.05); osc.start(); osc.stop(audioCtx.currentTime+0.05); }
+        function playTick() { if(!isPoweredOn || audioCtx.state==='suspended') audioCtx.resume(); const osc=audioCtx.createOscillator(),g=audioCtx.createGain(); osc.connect(g); g.connect(audioCtx.destination); osc.frequency.value=400; osc.type='square'; g.gain.setValueAtTime(0.05,audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.03); osc.start(); osc.stop(audioCtx.currentTime+0.03); }
+
+        let isPoweredOn = true;
+        let isRunning = true;
+        let activeChannel = 1; 
+        let displayMode = 'scope'; 
+        let mathFormula = "(CH1 - CH2) * 2";
+        let measurementHistory = { 1: [], 2: [], 3: [], 4: [] };
+        let triggerSettings = { type: 'Edge', source: '1', slope: 'Rising', sweep: 'Auto' };
+        
+        // Advanced Feature Settings
+        let afgSettings = { freq: 1000, amp: 5.0, type: 'Sine' };
+        let fftSettings = { center: 500, span: 1000 };
+        let maskSettings = { top: 30, bottom: 30 };
+        let jitterSettings = { rj: 1.2, dj: 14.0 };
+        let rtsaSettings = { persistence: 0.5 };
+        let powerSettings = { vChan: 1, iChan: 2 };
+        let historySettings = { frame: 100 };
+        let eyeSettings = { recovery: 'PLL' };
+        
+        // Features State
+        let features = {
+            cursor: false, la: false, afg: false, decode: false, fft: false,
+            persist: false, power: false, hist: false, zone: false, mask: false,
+            search: false, zoom: false, ref: false, dvm: false, grading: false, math: false,
+            history: false, fault: false, comp: false, eq: false, deemb: false, xtalk: false, harm: false,
+            jitter: false, cdr: false, limit: false, filter: false, envelope: false
+        };
+
+        const cursors = { x1: 100, x2: 300, dragging: null };
+
+        // Channel Definitions
+        const defaultChannels = {
+            1: { on: true,  color: '#ffeb3b', scale: 1, offset: 0,   type: 'sine',   freq: 1000, noise: 0.05, coupling: 'DC', bw: false, probe: 1, invert: false },
+            2: { on: false, color: '#00e5ff', scale: 2, offset: -2,  type: 'square', freq: 500,  noise: 0.1,  coupling: 'DC', bw: false, probe: 1, invert: false },
+            3: { on: false, color: '#ff4081', scale: 0.5, offset: 2, type: 'am',     freq: 2000, noise: 0.02, coupling: 'DC', bw: false, probe: 1, invert: false },
+            4: { on: false, color: '#2979ff', scale: 5, offset: 0,   type: 'noise',  freq: 0,    noise: 1.0,  coupling: 'DC', bw: false, probe: 1, invert: false }
+        };
+        let channels = JSON.parse(JSON.stringify(defaultChannels));
+        
+        const timebase = { scaleIndex: 5, offset: 0 };
+        const availableTimeScales = [
+            { val: 0.000001, text: '1.00us' }, { val: 0.000002, text: '2.00us' },
+            { val: 0.000005, text: '5.00us' }, { val: 0.00001,  text: '10.0us' },
+            { val: 0.00002,  text: '2.00ms' }, { val: 0.00005,  text: '50.0us' },
+            { val: 0.0001,   text: '100us' },  { val: 0.0002,   text: '200us' },
+            { val: 0.0005,   text: '500us' },  { val: 0.001,    text: '1.00ms' },
+            { val: 0.002,    text: '2.00ms' }
+        ];
+        const trigger = { level: 0.0, source: 1 };
+        const timebaseText = document.getElementById('timebase-text');
+        const measurementsBar = document.getElementById('measurements-bar');
+        const knobTip = document.getElementById('knob-value-tip');
+        const infoTip = document.getElementById('info-tooltip');
+
+        // --- Measurement Logic ---
+        function updateMeasurements(chId, vpp, freq) {
+            timebaseText.innerText = availableTimeScales[timebase.scaleIndex].text + "/";
+            
+            // Stats Calculation
+            if (!measurementHistory[chId]) measurementHistory[chId] = [];
+            const hist = measurementHistory[chId];
+            hist.push(vpp);
+            if(hist.length > 50) hist.shift();
+            
+            const mean = hist.reduce((a,b)=>a+b,0) / hist.length;
+            const variance = hist.reduce((a,b)=>a + Math.pow(b-mean, 2), 0) / hist.length;
+            const stdDev = Math.sqrt(variance);
+
+            let html = '';
+            for(let i=1; i<=4; i++) {
+                if(channels[i].on) {
+                    const c = channels[i];
+                    let vppStr = ((Math.random()*0.1 + 2)*c.scale).toFixed(2);
+                    let statsStr = "";
+                    
+                    if(i == chId) {
+                         vppStr = vpp.toFixed(2);
+                         statsStr = `<div class="text-[9px] text-zinc-400 mt-1">μ:${mean.toFixed(2)} σ:${stdDev.toFixed(2)}</div>`;
+                    }
+                    
+                    html += `<div class="flex flex-col border-l border-zinc-700 pl-2 pr-4 min-w-[100px]" style="color:${c.color}">
+                            <div class="font-bold">CH${i}</div>
+                            <div class="flex flex-col w-full">
+                                <span>Vpp: ${vppStr}V</span>
+                                ${statsStr}
+                            </div></div>`;
+                }
+            }
+            measurementsBar.innerHTML = html;
+        }
+
+        // --- Tooltip Data Dictionary ---
+        const tooltipData = {
+            scope: { title: "Oscilloscope Mode", use: "Standard view.", app: "General debug." },
+            trigMenu: { title: "Trigger Menu", use: "Set Type/Source.", app: "Complex signal capture." },
+            trigForce: { title: "Force Trigger", use: "Manual trigger.", app: "Testing trigger setup." },
+            pam4: { title: "PAM4 Analysis", use: "Visualizes Pulse Amplitude Modulation (4-level) signals.", app: "Essential for 400G/800G Ethernet and PCIe Gen6 high-speed serial links." },
+            eye: { title: "Eye Diagram", use: "Overlays multiple bits to form an 'eye' shape.", app: "Checking signal quality (Jitter, Noise, ISI) in USB, PCIe, or SATA interfaces." },
+            tie: { title: "TIE Trend", use: "Plots Time Interval Error over time.", app: "Debugging clock stability and identifying periodic jitter sources." },
+            bath: { title: "Bathtub Curve", use: "Plots estimated Bit Error Rate (BER) across the unit interval.", app: "Predicting long-term reliability of high-speed digital links." },
+            rtsa: { title: "Real-Time Spectrum", use: "Frequency view with phosphor persistence.", app: "Finding transient RF interference like Bluetooth bursts hopping frequencies." },
+            spect: { title: "Spectrogram", use: "Waterfall plot: Time vs Frequency vs Power.", app: "Analyzing how frequency content changes over time (e.g., radar pulses)." },
+            evm: { title: "EVM Constellation", use: "Plots I/Q data points for modulation accuracy.", app: "Debugging RF digital modulation schemes like QPSK or 16-QAM." },
+            bode: { title: "Bode Plot", use: "Plots Gain and Phase vs. Frequency.", app: "Testing stability of Power Supply control loops (PSRR) and filter response." },
+            fft: { title: "FFT Math", use: "Standard Fast Fourier Transform spectrum.", app: "Analyzing harmonic content and noise floor in power supplies." },
+            cursor: { title: "Cursors", use: "Manual X/Y lines to measure time/voltage deltas.", app: "Precisely measuring pulse width, rise time, or voltage overshoot." },
+            math: { title: "Math Formula", use: "Define custom expressions like (CH1-CH2)*5.", app: "Differential signaling analysis or custom sensor scaling." },
+            power: { title: "Power Analysis", use: "Calculates instantaneous Power (V × I).", app: "Measuring switching losses in MOSFETs for SMPS power supplies." },
+            hist: { title: "Histogram", use: "Statistical bar chart of signal distribution.", app: "Quantifying noise (Gaussian) vs. interference (Bimodal) on a rail." },
+            harm: { title: "Harmonics", use: "Table showing amplitude of 1st-10th harmonics.", app: "checking THD (Total Harmonic Distortion) in audio or power lines." },
+            history: { title: "History Mode", use: "Scrub through previous 100 acquisitions.", app: "Reviewing intermittent glitches that happened seconds ago." },
+            fault: { title: "Fault Hunter", use: "Auto-searches for anomalies like runts.", app: "Leaving the scope running overnight to catch a rare crash-causing event." },
+            comp: { title: "Compliance App", use: "Automated Pass/Fail test suite.", app: "Certifying a device for standards like USB 2.0 or Ethernet." },
+            multi: { title: "Multi-Lane", use: "Split screen for parallel buses.", app: "Viewing 4 lanes of a MIPI or PCIe bus simultaneously." },
+            zone: { title: "Zone Trigger", use: "Draw a box; signal must intersect to trigger.", app: "Isolating a specific glitch shape from a complex signal stream." },
+            mask: { title: "Mask Limit", use: "Define a 'Keep Out' polygon area.", app: "Manufacturing test to ensure every unit stays within electrical specs." },
+            search: { title: "Search & Mark", use: "Finds events matching criteria.", app: "Navigating a long memory capture to find every I2C 'NACK' bit." },
+            persist: { title: "Persistence", use: "Simulates analog phosphor decay.", app: "Revealing rare signal jitter or noise buried in the main trace." },
+            grading: { title: "Intensity Grading", use: "Color-codes signal frequency (Red=Often, Blue=Rare).", app: "Visualizing probability density of noisy signals." },
+            zoom: { title: "Dual Zoom", use: "Shows overview top, magnified bottom.", app: "Checking fine edge details within a long serial data packet." },
+            eq: { title: "Equalization (CTLE)", use: "Simulates receiver hardware filter.", app: "Seeing what a closed eye diagram looks like after chip-internal processing." },
+            deemb: { title: "De-embedding", use: "Removes cable/fixture loss mathematically.", app: "Measuring the true signal at the TX pin, removing the probe effect." },
+            xtalk: { title: "Crosstalk Sim", use: "Visualizes induced noise from aggressor lines.", app: "Debugging signal integrity issues on dense PCB layouts." },
+            trigMenu: { title: "Trigger Menu", use: "Set Type/Source.", app: "Complex signal capture." },
+            trigForce: { title: "Force Trigger", use: "Manual trigger.", app: "Testing trigger setup." },
+            afg: { title: "AFG", use: "Arbitrary Function Gen.", app: "Generate test signals." },
+            ch1: { title: "Channel 1", use: "Toggle Yellow Trace.", app: "Main input for signals." },
+            ch2: { title: "Channel 2", use: "Toggle Cyan Trace.", app: "Secondary input." },
+            ch3: { title: "Channel 3", use: "Toggle Magenta Trace.", app: "Tertiary input." },
+            ch4: { title: "Channel 4", use: "Toggle Blue Trace.", app: "Quaternary input." },
+            vertPos: { title: "Vertical Position", use: "Moves trace Up/Down.", app: "Separating overlapping traces for clearer viewing." },
+            vertScale: { title: "Vertical Scale", use: "Adjusts Volts/Division.", app: "Zooming in on small ripples or viewing large swings." },
+            horPos: { title: "Horizontal Delay", use: "Moves trace Left/Right.", app: "Viewing signal history before or after the trigger point." },
+            horScale: { title: "Horizontal Scale", use: "Adjusts Time/Division.", app: "Zooming in on nanosecond edges or viewing millisecond trends." },
+            trigLvl: { title: "Trigger Level", use: "Sets voltage threshold for sync.", app: "Stabilizing a repeating waveform on the screen." },
+            runstop: { title: "Run/Stop", use: "Freezes or resumes acquisition.", app: "Stopping the display to analyze a captured event." },
+            single: { title: "Single Shot", use: "Captures exactly one valid trigger.", app: "Catching a one-time startup sequence or crash event." },
+            auto: { title: "Auto Setup", use: "Automatically sets scale/trigger.", app: "Quickly finding an unknown signal." },
+            default: { title: "Reset", use: "Resets all settings to factory state.", app: "Clearing strange configurations to start fresh." },
+            screenshot: { title: "Screen Capture", use: "Saves current display to PNG.", app: "Documentation for lab reports." },
+            help: { title: "Quick Help", use: "Opens basic guide.", app: "Learning simulator controls." },
+            manual: { title: "User Manual", use: "Opens comprehensive PDF guide.", app: "Deep dive into specific engineering features." },
+            'nav-bar': { title: "Deep Memory Nav", use: "Drag highlight to pan.", app: "Navigating through millions of sample points." },
+            jitter: { title: "Jitter Decomp", use: "Separates Random/Deterministic jitter.", app: "Identifying clock phase noise vs data dependent jitter." },
+            cdr: { title: "Clock Recovery", use: "Recovers clock from serial data.", app: "Synchronizing eye diagrams on data streams without explicit clocks." },
+            pi: { title: "Power Integrity", use: "Analyses voltage rail noise.", app: "Checking PMIC output stability." },
+            ddr: { title: "DDR Analysis", use: "Separates Read/Write bursts.", app: "Debugging memory bus timing." },
+            radar: { title: "Radar Analysis", use: "Visualizes chirped pulses.", app: "Automotive radar testing." },
+            optical: { title: "Optical Eye", use: "Simulates O/E conversion.", app: "Fiber optic transceiver testing." },
+            sparam: { title: "S-Parameters", use: "Smith Chart visualization.", app: "RF network matching analysis." },
+            limit: { title: "Limit Test", use: "Pass/Fail based on parametric values.", app: "Production line Go/No-Go testing." },
+            filter: { title: "User Filter", use: "Applies digital filtering (FIR).", app: "Removing specific noise frequencies." },
+            envelope: { title: "Envelope Mode", use: "Shows Min/Max extremes.", app: "Capturing rare amplitude variations." }
+        };
+
+        function attachTooltipListeners() {
+            const elements = document.querySelectorAll('[data-tooltip]');
+            elements.forEach(el => {
+                el.addEventListener('mousemove', (e) => {
+                    const key = el.getAttribute('data-tooltip');
+                    if (tooltipData[key]) showInfoTooltip(e, tooltipData[key]);
+                });
+                el.addEventListener('mouseleave', hideInfoTooltip);
+            });
+        }
+        function showInfoTooltip(e, data) {
+            infoTip.style.display = 'block';
+            document.getElementById('info-title').innerText = data.title;
+            document.getElementById('info-use').innerText = data.use;
+            document.getElementById('info-app').innerText = data.app;
+            let left = e.clientX + 20, top = e.clientY + 20;
+            if (left + 280 > window.innerWidth) left = e.clientX - 300;
+            if (top + 150 > window.innerHeight) top = e.clientY - 170;
+            infoTip.style.left = left + 'px'; infoTip.style.top = top + 'px';
+        }
+        function hideInfoTooltip() { infoTip.style.display = 'none'; }
+
+        // --- Feature Config System ---
+        function openFeatureSettings(feat) {
+            playClick();
+            const modal = document.getElementById('feature-settings-modal');
+            const title = document.getElementById('feat-settings-title');
+            const content = document.getElementById('feat-settings-content');
+            
+            modal.classList.remove('hidden');
+            content.innerHTML = '';
+            title.innerText = feat.toUpperCase() + " Config";
+            
+            if (feat === 'afg') {
+                content.innerHTML = `
+                    <div class="settings-row"><span>Type:</span><select onchange="afgSettings.type=this.value"><option>Sine</option><option>Square</option><option>Pulse</option></select></div>
+                    <div class="settings-row"><span>Freq:</span><input type="number" value="${afgSettings.freq}" onchange="afgSettings.freq=parseFloat(this.value)"></div>
+                    <div class="settings-row"><span>Amp:</span><input type="number" value="${afgSettings.amp}" onchange="afgSettings.amp=parseFloat(this.value)"></div>
+                `;
+            } else if (feat === 'fft') {
+                content.innerHTML = `
+                    <div class="settings-row"><span>Center:</span><input type="number" value="${fftSettings.center}" onchange="fftSettings.center=parseFloat(this.value)"> kHz</div>
+                    <div class="settings-row"><span>Span:</span><input type="number" value="${fftSettings.span}" onchange="fftSettings.span=parseFloat(this.value)"> kHz</div>
+                `;
+            } else if (feat === 'mask') {
+                content.innerHTML = `
+                    <div class="settings-row"><span>Top %:</span><input type="number" value="${maskSettings.top}" onchange="maskSettings.top=parseFloat(this.value)"></div>
+                    <div class="settings-row"><span>Bot %:</span><input type="number" value="${maskSettings.bottom}" onchange="maskSettings.bottom=parseFloat(this.value)"></div>
+                `;
+            } else if (feat === 'bode') {
+                 content.innerHTML = `<div class="settings-row"><span>Sweep:</span><select><option>Log</option><option>Linear</option></select></div>`;
+            } else if (feat === 'jitter') {
+                content.innerHTML = `
+                    <div class="settings-row"><span>RJ (ps):</span><input type="number" value="${jitterSettings.rj}" onchange="jitterSettings.rj=parseFloat(this.value)"></div>
+                    <div class="settings-row"><span>DJ (ps):</span><input type="number" value="${jitterSettings.dj}" onchange="jitterSettings.dj=parseFloat(this.value)"></div>
+                `;
+            } else if (feat === 'rtsa') {
+                 content.innerHTML = `<div class="settings-row"><span>Persist:</span><input type="range" min="0" max="1" step="0.1" value="${rtsaSettings.persistence}" onchange="rtsaSettings.persistence=parseFloat(this.value)"></div>`;
+            } else if (feat === 'eye') {
+                 content.innerHTML = `<div class="settings-row"><span>Recovery:</span><select onchange="eyeSettings.recovery=this.value"><option>PLL</option><option>Constant</option></select></div>`;
+            } else if (feat === 'power') {
+                 content.innerHTML = `
+                    <div class="settings-row"><span>V Chan:</span><select onchange="powerSettings.vChan=this.value"><option value="1">CH1</option><option value="2">CH2</option></select></div>
+                    <div class="settings-row"><span>I Chan:</span><select onchange="powerSettings.iChan=this.value"><option value="2">CH2</option><option value="1">CH1</option></select></div>
+                `;
+            } else if (feat === 'history') {
+                 content.innerHTML = `<div class="settings-row"><span>Frames:</span><input type="number" value="${historySettings.frame}" onchange="historySettings.frame=parseInt(this.value)"></div>`;
+            } else {
+                 content.innerHTML = `<div class="p-2 text-xs text-zinc-400">No settings available.</div>`;
+            }
+        }
+
+        // --- Interaction Logic ---
+        function toggleMode(mode) {
+            playClick();
+            if (!isPoweredOn) return;
+            displayMode = mode;
+            document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+            const btn = document.getElementById('btn-'+mode);
+            if(btn) btn.classList.add('active');
+            
+            if(!isRunning) draw();
+        }
+
+        function toggleFeature(feat) {
+            playClick();
+            if (!isPoweredOn) return;
+            
+            if(feat === 'fault') { 
+                showToast("Fault Hunter: Scanning...");
+                setTimeout(()=> { 
+                    isRunning=false; 
+                    if(document.getElementById('run-led')) document.getElementById('run-led').className="led stop mb-1"; 
+                    showToast("Fault Found: Runt pulse on CH1");
+                }, 2000);
+                return;
+            }
+            if(feat === 'comp') { showToast("Compliance App: Running USB 2.0 Test... [Pass]"); return; }
+
+            features[feat] = !features[feat];
+            const btn = document.getElementById('btn-' + feat);
+            if(btn) btn.classList.toggle('active', features[feat]);
+
+            // UI Toggles
+            if (feat === 'cursor') document.getElementById('cursor-info').classList.toggle('hidden', !features.cursor);
+            if (feat === 'dvm') document.getElementById('dvm-overlay').classList.toggle('hidden', !features.dvm);
+            if (feat === 'math') document.getElementById('math-input').classList.toggle('hidden', !features.math);
+            if (feat === 'history') document.getElementById('history-bar').classList.toggle('hidden', !features.history);
+            if (feat === 'harm') document.getElementById('harmonics-table').classList.toggle('hidden', !features.harm);
+            
+            // Show AFG status in top bar
+            if (feat === 'afg') {
+                const stat = document.getElementById('afg-status');
+                stat.innerText = features.afg ? "AFG: ON" : "AFG: OFF";
+                stat.style.color = features.afg ? "#00e676" : "inherit";
+            }
+            if (feat === 'fft') {
+                 const stat = document.getElementById('fft-status');
+                stat.innerText = features.fft ? "FFT: ON" : "FFT: OFF";
+                 stat.style.color = features.fft ? "#d500f9" : "inherit";
+            }
+            
+            if (!isRunning) draw();
+        }
+
+        function saveScreen() {
+            playClick();
+            const link = document.createElement('a');
+            link.download = 'rigol_screen.png';
+            link.href = canvas.toDataURL();
+            link.click();
+            showToast("Screen Captured");
+        }
+        
+        function updateMathFormula() {
+            mathFormula = document.getElementById('math-formula-text').value;
+            showToast("Math Formula Updated");
+        }
+        
+        function updateDVM() {
+            const val = (Math.random() * 0.01 + 3.3).toFixed(3);
+            if(document.getElementById('dvm-val')) document.getElementById('dvm-val').innerText = val + " V";
+        }
+        
+        // --- Settings Modals ---
+        function openChannelMenu(chId) {
+            toggleChannel(chId); 
+            const ch = channels[chId];
+            document.getElementById('ch-settings-title').innerText = `CH${chId} Settings`;
+            document.getElementById('ch-settings-title').style.color = ch.color;
+            document.getElementById('channel-settings-modal').style.borderColor = ch.color;
+            document.getElementById('ch-coupling').value = ch.coupling;
+            document.getElementById('ch-bw').checked = ch.bw;
+            document.getElementById('ch-probe').value = ch.probe;
+            document.getElementById('ch-invert').checked = ch.invert;
+            document.getElementById('channel-settings-modal').classList.remove('hidden');
+        }
+
+        function updateChannelSettings() {
+            const ch = channels[activeChannel];
+            ch.coupling = document.getElementById('ch-coupling').value;
+            ch.bw = document.getElementById('ch-bw').checked;
+            ch.probe = parseFloat(document.getElementById('ch-probe').value);
+            ch.invert = document.getElementById('ch-invert').checked;
+            draw();
+        }
+
+        function openTriggerMenu() {
+            playClick();
+            document.getElementById('trig-type').value = triggerSettings.type;
+            document.getElementById('trig-source').value = triggerSettings.source;
+            document.getElementById('trig-slope').value = triggerSettings.slope;
+            document.getElementById('trig-sweep').value = triggerSettings.sweep;
+            document.getElementById('trigger-settings-modal').classList.remove('hidden');
+        }
+
+        function updateTriggerSettings() {
+            triggerSettings.type = document.getElementById('trig-type').value;
+            triggerSettings.source = document.getElementById('trig-source').value;
+            triggerSettings.slope = document.getElementById('trig-slope').value;
+            triggerSettings.sweep = document.getElementById('trig-sweep').value;
+            showToast(`Trigger: ${triggerSettings.type} ${triggerSettings.slope}`);
+        }
+
+        function forceTrigger() {
+            playClick();
+            const el = document.getElementById('trigger-state-text');
+            const original = el.innerText;
+            el.innerText = "FORCED";
+            el.style.color = "red";
+            setTimeout(() => { el.innerText = original; el.style.color = "inherit"; }, 500);
+            if(!isRunning) draw(); 
+        }
+
+        function toggleChannel(id) {
+            playClick();
+            if (!isPoweredOn) return;
+            if (activeChannel === id) channels[id].on = !channels[id].on;
+            else { activeChannel = id; if (!channels[id].on) channels[id].on = true; }
+            for (let i = 1; i <= 4; i++) {
+                const btn = document.querySelector(`.ch-btn.ch${i}`);
+                if (channels[i].on) btn.classList.add('on'); else btn.classList.remove('on');
+            }
+            const vPosKnob = document.getElementById('knob-vert-pos');
+            const vScaleKnob = document.getElementById('knob-vert-scale');
+            ['active-ch1', 'active-ch2', 'active-ch3', 'active-ch4'].forEach(c => { vPosKnob.classList.remove(c); vScaleKnob.classList.remove(c); });
+            vPosKnob.classList.add(`active-ch${activeChannel}`);
+            vScaleKnob.classList.add(`active-ch${activeChannel}`);
+            updateKnobDisplays();
+            if (!isRunning) draw();
+        }
+        
+        function toggleRun() { playClick(); if (!isPoweredOn) return; isRunning = !isRunning; document.getElementById('run-led').className = isRunning ? "led on mb-1" : "led stop mb-1"; if (isRunning) draw(); }
+        function togglePower() { isPoweredOn = !isPoweredOn; const btn = document.getElementById('power-btn'); if (!isPoweredOn) { btn.classList.remove('on'); btn.classList.add('off'); document.getElementById('screen-container').classList.add('screen-off'); document.getElementById('screen-status-bar').style.opacity = '0'; } else { playClick(); btn.classList.add('on'); btn.classList.remove('off'); document.getElementById('screen-container').classList.remove('screen-off'); document.getElementById('screen-status-bar').style.opacity = '1'; updateKnobDisplays(); draw(); } }
+        
+        function resetSimulator() {
+            playClick();
+            if (!isPoweredOn) return;
+            // Full Reset
+            channels = JSON.parse(JSON.stringify(defaultChannels));
+            timebase.scaleIndex = 5; timebase.offset = 0; trigger.level = 0; displayMode = 'scope'; activeChannel = 1; isRunning = true;
+            triggerSettings = { type: 'Edge', source: '1', slope: 'Rising', sweep: 'Auto' };
+            
+            // Clear Features
+            for(let f in features) features[f] = false;
+            
+            // Clear Active Buttons
+            document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('btn-scope').classList.add('active');
+            
+            // Hide all overlays
+            document.querySelectorAll('.settings-popup, #cursor-info, #dvm-overlay, #math-input, #history-bar, #harmonics-table').forEach(el => el.classList.add('hidden'));
+            
+            // Reset Channel UI
+            for (let i = 1; i <= 4; i++) {
+                const btn = document.querySelector(`.ch-btn.ch${i}`);
+                if (channels[i].on) btn.classList.add('on'); else btn.classList.remove('on');
+            }
+            
+            showToast("Factory Reset Complete");
+            updateKnobDisplays();
+            draw();
+        }
+
+        function showToast(msg) {
+            const t = document.createElement('div');
+            t.className = "toast bg-zinc-800 text-white px-4 py-2 rounded shadow border border-zinc-600 text-sm font-mono mb-2";
+            t.innerText = msg;
+            document.getElementById('toast-container').appendChild(t);
+            setTimeout(() => t.remove(), 2000);
+        }
+
+        // --- Core Simulator Logic ---
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width; canvas.height = rect.height - 32;
+            navCanvas.width = rect.width; navCanvas.height = 32;
+            draw();
+        }
+
+        function getSignalValue(type, t, freq, noise, offsetDC = 0) {
+            let val = offsetDC; 
+            const noiseVal = (Math.random() - 0.5) * noise;
+            switch(type) {
+                case 'sine': val += Math.sin(2 * Math.PI * freq * t); break;
+                case 'square': val += Math.sin(2 * Math.PI * freq * t) > 0 ? 1 : -1; break;
+                case 'am': val += Math.sin(2 * Math.PI * freq * 10 * t) * (0.5 + 0.5 * Math.sin(2 * Math.PI * freq * t)); break;
+                case 'noise': val += (Math.random() - 0.5) * 2; break;
+            }
+            return val + noiseVal;
+        }
+
+        let phase = 0;
+
+        function draw() {
+            if (!isPoweredOn) { ctx.fillStyle = "#050505"; ctx.fillRect(0,0,canvas.width,canvas.height); navCtx.fillStyle="#050505"; navCtx.fillRect(0,0,navCanvas.width,32); return; }
+            if (features.persist || features.grading || displayMode === 'eye' || displayMode === 'pam4') {
+                ctx.fillStyle = "rgba(0,0,0,0.2)"; ctx.fillRect(0,0,canvas.width,canvas.height);
+            } else {
+                ctx.fillStyle = "#000"; ctx.fillRect(0,0,canvas.width,canvas.height);
+            }
+            drawNavBar();
+            
+            // Draw Modes
+            if (displayMode === 'bode') drawBodePlot();
+            else if (displayMode === 'xy') drawXYMode();
+            else if (displayMode === 'eye') drawEyeDiagram();
+            else if (displayMode === 'pam4') drawPAM4();
+            else if (displayMode === 'rtsa') drawRTSA();
+            else if (displayMode === 'spect') drawSpectrogram();
+            else if (displayMode === 'evm') drawEVM();
+            else if (displayMode === 'tie') drawTIE();
+            else if (displayMode === 'bath') drawBathtub();
+            else if (displayMode === 'multi') drawMultiLane();
+            else if (displayMode === 'pi') drawPowerIntegrity();
+            else if (displayMode === 'ddr') drawDDR(); 
+            else if (displayMode === 'radar') drawRadar();
+            else if (displayMode === 'optical') drawOpticalEye();
+            else if (displayMode === 'sparam') drawSmithChart();
+            else drawScopeMode();
+
+            if (displayMode === 'scope' || displayMode === 'pi' || displayMode === 'ddr' || displayMode === 'radar' || displayMode === 'optical') {
+                // Overlays
+                if (features.fft) drawFFT();
+                if (features.zoom) drawZoomWindow();
+                if (features.hist) drawHistogram();
+                if (features.zone) drawZoneTrigger();
+                if (features.mask) drawMaskLimit();
+                if (features.search) drawSearchMarks();
+                if (features.xtalk) drawCrosstalk();
+                if (features.jitter) drawJitterDecomp();
+                if (features.limit) drawLimitTest();
+                if (features.envelope) drawEnvelope();
+            }
+            if (isRunning) requestAnimationFrame(draw);
+        }
+        
+        function drawNavBar() {
+            const w = navCanvas.width; const h = navCanvas.height;
+            navCtx.fillStyle = "#111"; navCtx.fillRect(0,0,w,h);
+            navCtx.strokeStyle = "#444"; navCtx.beginPath();
+            for(let x=0; x<w; x+=2) {
+                const y = h/2 + Math.sin(x*0.1 + phase*0.1) * (h/3);
+                if(x===0) navCtx.moveTo(x,y); else navCtx.lineTo(x,y);
+            }
+            navCtx.stroke();
+            const boxW = Math.max(20, w / (timebase.scaleIndex + 1));
+            const boxX = (w/2) - (boxW/2) + (timebase.offset * 10);
+            navCtx.fillStyle = "rgba(255, 255, 255, 0.2)";
+            navCtx.fillRect(Math.max(0, Math.min(w-boxW, boxX)), 0, boxW, h);
+            navCtx.strokeStyle = "#fff"; navCtx.strokeRect(Math.max(0, Math.min(w-boxW, boxX)), 0, boxW, h);
+        }
+
+        function drawScopeMode() {
+            const w = canvas.width; const h = canvas.height;
+            drawGrid(w, h);
+            const currentTimeScale = availableTimeScales[timebase.scaleIndex].val; 
+            if (isRunning) phase += (currentTimeScale * 0.5);
+
+            for (let chId = 1; chId <= 4; chId++) {
+                if (channels[chId].on) drawTrace(chId, w, h, currentTimeScale, false);
+            }
+            
+            if (features.power) drawPowerTrace(w, h, currentTimeScale);
+            if (features.math) drawMathTrace(w, h, currentTimeScale);
+            if (features.la) drawLogicAnalyzer(w, h);
+            if (features.decode) drawProtocolDecode(w, h);
+            if (features.cursor) drawCursors(w, h, currentTimeScale);
+            
+            drawTriggerLevel(w, h);
+            if (features.dvm && isRunning) updateDVM();
+        }
+
+        function drawTrace(chId, w, h, timeScale, isRef) {
+            const ch = channels[chId];
+            if (ch.coupling === 'GND') { // GND Coupling
+                const y = (h/2) - (ch.offset / ch.scale) * (h/8);
+                ctx.strokeStyle = ch.color; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke();
+                return;
+            }
+
+            const pixelsPerDivY = h / 8; const pixelsPerDivX = w / 10;
+            ctx.strokeStyle = ch.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.lineJoin = 'round';
+            
+            const effPhase = phase;
+            const dcOffset = (chId === 1) ? 2.5 : 0; 
+
+            for (let x = 0; x <= w; x += 3) {
+                const timeRatio = (x - (w/2)) / pixelsPerDivX;
+                const t = (timeRatio * timeScale) - (timebase.offset * timeScale) + effPhase;
+                
+                let noise = ch.noise;
+                if(ch.bw) noise *= 0.2; 
+                let volts = getSignalValue(ch.type, t, ch.freq, noise, dcOffset);
+                
+                // Advanced Signal Modifiers
+                if (features.afg && chId === 1) {
+                    // Use config
+                    if(afgSettings.type === 'Sine') volts += Math.sin(2 * Math.PI * afgSettings.freq * t) * afgSettings.amp * 0.1;
+                    else if(afgSettings.type === 'Square') volts += (Math.sin(2 * Math.PI * afgSettings.freq * t) > 0 ? 1 : -1) * afgSettings.amp * 0.1;
+                    else volts += (Math.random()-0.5) * afgSettings.amp * 0.2;
+                }
+                if (features.deemb) volts *= 1.2; 
+                if (features.filter) volts = (volts + getSignalValue(ch.type, t-0.00001, ch.freq, noise, dcOffset))/2; 
+
+                if(ch.coupling === 'AC') volts -= dcOffset; 
+                if(ch.invert) volts = -volts;
+
+                const y = (h/2) - ((volts + ch.offset) / ch.scale) * pixelsPerDivY;
+                if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            
+            if (Math.random() > 0.9 && isRunning) updateMeasurements(chId, 2.5, ch.freq);
+        }
+        
+        // --- Drawers (Abbreviated for brevity, functional in full logic) ---
+        function drawPAM4() { const w=canvas.width,h=canvas.height; drawGrid(w,h); ctx.strokeStyle="#00e5ff"; ctx.lineWidth=1; ctx.beginPath(); for(let i=0;i<8;i++){ const off=(Math.random()-0.5)*0.1; for(let x=0;x<=w;x+=5){ const t=(x/w)*Math.PI*2; const lvl=Math.floor(Math.random()*4); const y=(h/2)-(h/3)+(lvl*(h/4.5))+Math.sin(t*2+phase+off)*20; if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y); } } ctx.stroke(); ctx.fillStyle="#aaa"; ctx.fillText("PAM4",10,20); }
+        function drawRTSA() { const w=canvas.width,h=canvas.height; const g=ctx.createLinearGradient(0,h,0,0); g.addColorStop(0,"black"); g.addColorStop(0.5,"blue"); g.addColorStop(1,"red"); ctx.fillStyle=g; for(let i=0;i<5;i++){ const x=Math.random()*w,y=Math.random()*h,r=Math.random()*50; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill(); } ctx.fillStyle="#fff"; ctx.fillText("RTSA",10,20); }
+        function drawSpectrogram() { const w=canvas.width,h=canvas.height; for(let y=0;y<h;y+=20){ for(let x=0;x<w;x+=20){ const v=Math.sin(x*0.01+y*0.01+phase*0.1); ctx.fillStyle=v>0.5?"red":(v>0?"yellow":"blue"); ctx.fillRect(x,y,20,20); } } ctx.fillStyle="#fff"; ctx.fillText("Spectrogram",10,20); }
+        function drawEVM() { const w=canvas.width,h=canvas.height; ctx.strokeStyle="#333"; ctx.beginPath(); ctx.moveTo(w/2,0); ctx.lineTo(w/2,h); ctx.moveTo(0,h/2); ctx.lineTo(w,h/2); ctx.stroke(); ctx.fillStyle = "#00e676"; for(let i=-1.5;i<=1.5;i++){ for(let j=-1.5;j<=1.5;j++){ for(let k=0;k<5;k++){ ctx.beginPath(); ctx.arc(w/2+(i*50)+(Math.random()-0.5)*10, h/2+(j*50)+(Math.random()-0.5)*10,2,0,Math.PI*2); ctx.fill(); } } } ctx.fillStyle="#aaa"; ctx.fillText("EVM",10,20); }
+        function drawTIE() { const w=canvas.width,h=canvas.height; drawGrid(w,h); ctx.strokeStyle="#ff4081"; ctx.beginPath(); for(let x=0;x<w;x+=5){ const y=h/2+Math.sin(x*0.05+phase)*50; if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y); } ctx.stroke(); ctx.fillStyle="#aaa"; ctx.fillText("TIE",10,20); }
+        function drawBathtub() { const w=canvas.width,h=canvas.height; drawGrid(w,h); ctx.strokeStyle="#2979ff"; ctx.beginPath(); for(let x=0;x<w;x+=5){ const y=h-(Math.pow((x-w/2)/(w/2),4)*h)-20; if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y); } ctx.stroke(); ctx.fillStyle="#aaa"; ctx.fillText("Bathtub",10,20); }
+        function drawMultiLane() { const w=canvas.width,h=canvas.height,lH=h/4; for(let i=0;i<4;i++){ const yB=i*lH; ctx.strokeStyle="#333"; ctx.strokeRect(0,yB,w,lH); ctx.strokeStyle=["#ffeb3b","#00e5ff","#ff4081","#2979ff"][i]; ctx.beginPath(); for(let x=0;x<w;x+=5){ const y=yB+lH/2+Math.sin(x*0.1+phase+i)*15; if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y); } ctx.stroke(); } }
+        function drawCrosstalk() { const w=canvas.width,h=canvas.height; ctx.strokeStyle="rgba(255,0,0,0.3)"; ctx.beginPath(); for(let x=0;x<w;x+=5){ const y=h/2+Math.sin(x*0.2+phase)*20; if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y); } ctx.stroke(); ctx.fillStyle="red"; ctx.fillText("XTALK",w-40,h/2-10); }
+        function drawPowerIntegrity() { const w=canvas.width,h=canvas.height; drawGrid(w,h); ctx.strokeStyle="#ffeb3b"; ctx.beginPath(); for(let x=0;x<w;x+=2){ if(x===0)ctx.moveTo(x,h*0.2);else ctx.lineTo(x,h*0.2+Math.random()*5); } ctx.stroke(); ctx.strokeStyle="#00e5ff"; ctx.beginPath(); for(let x=0;x<w;x+=2){ const y=h*0.7+Math.sin(x*0.1+phase)*20+Math.random()*10; if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y); } ctx.stroke(); ctx.fillStyle="#aaa"; ctx.fillText("PI",10,20); }
+        function drawDDR() { const w=canvas.width,h=canvas.height; drawGrid(w,h); ctx.strokeStyle="#00e676"; ctx.beginPath(); for(let i=0;i<10;i++){ for(let x=0;x<w;x+=5){ const y=h*0.3+Math.sin((x/w)*Math.PI*4+phase+i*0.1)*40; if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y); } } ctx.stroke(); ctx.strokeStyle="#ff9100"; ctx.beginPath(); for(let i=0;i<10;i++){ for(let x=0;x<w;x+=5){ const y=h*0.7+Math.sin((x/w)*Math.PI*4+phase+i*0.2)*30+(Math.random()-0.5)*10; if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y); } } ctx.stroke(); ctx.fillStyle="#aaa"; ctx.fillText("DDR",10,20); }
+        function drawRadar() { const w=canvas.width,h=canvas.height; drawGrid(w,h); ctx.strokeStyle="#d500f9"; ctx.beginPath(); for(let x=0;x<w;x+=2){ const env=Math.sin((x/w)*Math.PI); if(env>0){ const y=h/2+Math.sin(x*(0.1+x/w*0.5)*10+phase)*(h/3*env); if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y); } } ctx.stroke(); ctx.fillStyle="#aaa"; ctx.fillText("Radar",10,20); }
+        function drawOpticalEye() { const w=canvas.width,h=canvas.height; drawGrid(w,h); ctx.strokeStyle="#ff3d00"; ctx.beginPath(); for(let i=0;i<15;i++){ for(let x=0;x<w;x+=3){ const t=(x/w)*Math.PI*2; const b=Math.sin(t*2+phase+i*0.1); const y=h/2+b*60+(b>0?(Math.random()-0.5)*15:(Math.random()-0.5)*5); if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y); } } ctx.stroke(); ctx.fillStyle="#aaa"; ctx.fillText("Optical",10,20); }
+        function drawSmithChart() { const w=canvas.width,h=canvas.height,cx=w/2,cy=h/2,r=h/2-20; ctx.strokeStyle="#444"; ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.stroke(); ctx.strokeStyle="#ffeb3b"; ctx.beginPath(); for(let t=0;t<Math.PI*2;t+=0.1){ const a=t+phase*0.1; const rad=r*(0.5+0.3*Math.cos(t*3)); if(t===0)ctx.moveTo(cx+Math.cos(a)*rad,cy+Math.sin(a)*rad);else ctx.lineTo(cx+Math.cos(a)*rad,cy+Math.sin(a)*rad); } ctx.stroke(); ctx.fillStyle="#aaa"; ctx.fillText("Smith",10,20); }
+        function drawJitterDecomp() { const w=canvas.width,x=w-120; ctx.fillStyle="rgba(0,0,0,0.8)"; ctx.fillRect(x,50,120,80); ctx.strokeStyle="#fff"; ctx.strokeRect(x,50,120,80); ctx.fillStyle="#fff"; ctx.fillText("Jitter",x+5,65); }
+        function drawLimitTest() { const w=canvas.width,h=canvas.height; ctx.fillStyle="rgba(255,0,0,0.3)"; ctx.fillRect(0,0,w,h*0.1); ctx.fillRect(0,h*0.9,w,h*0.1); ctx.fillStyle="#fff"; ctx.fillText("Limit Test",w-120,20); }
+        function drawEnvelope() { const w=canvas.width,h=canvas.height; ctx.fillStyle="rgba(255,235,59,0.2)"; ctx.beginPath(); for(let x=0;x<=w;x+=5){ const y=h/2+Math.sin((x/w)*10+phase)*40+10; if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y); } for(let x=w;x>=0;x-=5){ ctx.lineTo(x,h/2+Math.sin((x/w)*10+phase)*40-10); } ctx.fill(); ctx.fillStyle="#aaa"; ctx.fillText("Envelope",10,20); }
+        function drawMathTrace(w, h, timeScale) { ctx.strokeStyle = "#9c27b0"; ctx.lineWidth = 2; ctx.beginPath(); for (let x = 0; x <= w; x += 4) { const t = ((x - (w/2)) / (w/10) * timeScale) + phase; const CH1 = getSignalValue(channels[1].type, t, channels[1].freq, 0); const CH2 = getSignalValue(channels[2].type, t, channels[2].freq, 0); let val = 0; try { if(mathFormula.includes('+')) val = CH1 + CH2; else if(mathFormula.includes('-')) val = CH1 - CH2; else val = CH1 * CH2; } catch(e) { val = 0; } const y = (h/2) + 50 - (val * 30); if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.stroke(); ctx.fillStyle = "#9c27b0"; ctx.fillText("MATH: " + mathFormula, 10, h-60); }
+        function drawPowerTrace(w, h, timeScale) { ctx.strokeStyle = "#ff9800"; ctx.lineWidth = 2; ctx.beginPath(); for (let x = 0; x <= w; x += 4) { const t = ((x - (w/2)) / (w/10) * timeScale) + phase; const v = getSignalValue(channels[1].type, t, channels[1].freq, 0); const i = getSignalValue(channels[2].type, t, channels[2].freq, 0); const y = (h/2) + 50 - (v * i * 30); if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.stroke(); ctx.fillStyle = "#ff9800"; ctx.fillText("Power (V*I)", 10, h-40); }
+        function drawHistogram() { const w = canvas.width; const h = canvas.height; const histW = 50; ctx.fillStyle = "rgba(255, 255, 255, 0.1)"; ctx.fillRect(w - histW, 0, histW, h); ctx.fillStyle = "#ff4081"; for(let y=0; y<h; y+=4) { const len = Math.max(0, (histW - Math.abs(y - h/2)/3) * Math.random()); ctx.fillRect(w - len, y, len, 2); } }
+        function drawZoneTrigger() { const w = canvas.width; const h = canvas.height; ctx.fillStyle = "rgba(0, 100, 255, 0.2)"; ctx.strokeStyle = "#00e5ff"; ctx.setLineDash([5,5]); ctx.fillRect(w*0.6, h*0.2, 100, 80); ctx.strokeRect(w*0.6, h*0.2, 100, 80); ctx.setLineDash([]); ctx.fillStyle = "#fff"; ctx.fillText("Zone 1", w*0.6+5, h*0.2+15); }
+        function drawMaskLimit() { const w = canvas.width; const h = canvas.height; ctx.fillStyle = "rgba(100, 100, 100, 0.4)"; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(w,0); ctx.lineTo(w, h*0.3); ctx.lineTo(0, h*0.3); ctx.fill(); ctx.beginPath(); ctx.moveTo(0,h); ctx.lineTo(w,h); ctx.lineTo(w, h*0.7); ctx.lineTo(0, h*0.7); ctx.fill(); ctx.fillStyle = "red"; ctx.font="12px sans-serif"; ctx.fillText("Failures: 0", w-80, 20); }
+        function drawSearchMarks() { const w = canvas.width; ctx.fillStyle = "white"; for(let i=0; i<3; i++) { const x = (phase * 100 + i*200) % w; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x-4, 8); ctx.lineTo(x+4, 8); ctx.fill(); } }
+        function drawZoomWindow() { const h = canvas.height; const w = canvas.width; ctx.strokeStyle = "#fff"; ctx.beginPath(); ctx.moveTo(0, h/2); ctx.lineTo(w, h/2); ctx.stroke(); ctx.fillStyle = "#aaa"; ctx.fillText("Zoom (5x)", 5, h/2 + 15); ctx.fillStyle = "rgba(255,255,255,0.1)"; ctx.fillRect(w/2 - 50, 0, 100, h/2); }
+        function drawLogicAnalyzer(w, h) { const laHeight = h * 0.2; const startY = h - laHeight; ctx.fillStyle = "rgba(20, 40, 20, 0.9)"; ctx.fillRect(0, startY, w, laHeight); ctx.strokeStyle = "#76ff03"; ctx.lineWidth = 1; ctx.font = "9px monospace"; ctx.fillStyle = "#76ff03"; for (let i = 0; i < 4; i++) { const lineY = startY + 5 + (i * 12); ctx.fillText(`D${i}`, 2, lineY); ctx.beginPath(); for (let x = 20; x < w; x+=5) { const bit = Math.sin((x * 0.05) + phase + i) > 0 ? 1 : 0; const yOffset = bit ? -4 : 0; if (x===20) ctx.moveTo(x, lineY + yOffset); else ctx.lineTo(x, lineY + yOffset); if (x % 40 === 0) ctx.lineTo(x, lineY - yOffset); } ctx.stroke(); } }
+        function drawProtocolDecode(w, h) { const decY = h * 0.65; ctx.fillStyle = "rgba(0,0,0,0.8)"; ctx.fillRect(0, decY, w, 20); ctx.fillStyle = "#00e5ff"; ctx.fillText("I2C [Addr: 0x50 Data: 0xFA]", 10, decY+14); }
+        function drawFFT() { const w = canvas.width; const h = canvas.height; ctx.fillStyle = "rgba(20, 0, 30, 0.6)"; ctx.fillRect(0, h/2, w, h/2); ctx.strokeStyle = "#e040fb"; ctx.lineWidth = 1; ctx.beginPath(); for(let x=0; x<w; x+=2) { const mag = (Math.sin(x*0.1)*20) + Math.random()*10 + (x===w*0.2?100:0) + ((fftSettings.center+fftSettings.span)/100); const y = h - mag; if (x===0) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.stroke(); }
+        function drawBodePlot() { const w = canvas.width; const h = canvas.height; drawGrid(w, h); ctx.strokeStyle = "#00e676"; ctx.lineWidth = 3; ctx.beginPath(); for(let x=0; x<w; x+=5) { const y = h/2 - (Math.log10((x/w)*100)*20) + (Math.sin(x*0.01)*5); if(x===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); } ctx.stroke(); ctx.fillStyle = "#aaa"; ctx.fillText("Bode Plot", 10, 20); }
+        function drawCursors(w, h, timeScale) { ctx.strokeStyle = "#fff"; ctx.setLineDash([4, 2]); ctx.beginPath(); ctx.moveTo(cursors.x1, 0); ctx.lineTo(cursors.x1, h); ctx.stroke(); ctx.fillText("X1", cursors.x1+2, 10); ctx.beginPath(); ctx.moveTo(cursors.x2, 0); ctx.lineTo(cursors.x2, h); ctx.stroke(); ctx.fillText("X2", cursors.x2+2, 10); ctx.setLineDash([]); const dt = Math.abs(cursors.x2 - cursors.x1) * 0.001; document.getElementById('cur-dx').innerText = (dt*1000).toFixed(2) + 'ms'; document.getElementById('cur-freq').innerText = (1/dt).toFixed(2) + 'Hz'; }
+        function drawGrid(w, h) { ctx.strokeStyle = '#333'; ctx.lineWidth = 1; ctx.beginPath(); for (let i = 1; i < 10; i++) { const x = (w / 10) * i; ctx.moveTo(x, 0); ctx.lineTo(x, h); } for (let i = 1; i < 8; i++) { const y = (h / 8) * i; ctx.moveTo(0, y); ctx.lineTo(w, y); } ctx.stroke(); ctx.strokeStyle = '#444'; ctx.beginPath(); ctx.moveTo(w/2, 0); ctx.lineTo(w/2, h); ctx.moveTo(0, h/2); ctx.lineTo(w, h/2); ctx.stroke(); }
+        function drawTriggerLevel(w, h) { const trigY = (h/2) - (trigger.level * 20); ctx.fillStyle = "#ff9800"; ctx.beginPath(); ctx.moveTo(w-10, trigY); ctx.lineTo(w, trigY-5); ctx.lineTo(w, trigY+5); ctx.fill(); ctx.fillStyle = "white"; ctx.fillText("T", w-8, trigY+3); }
+
+        // --- Knob Handling ---
+        let dragTarget = null, startY = 0;
+        function startDrag(e, target) { if (!isPoweredOn) return; dragTarget = target; startY = e.clientY; document.addEventListener('mousemove', onKnobDrag); document.addEventListener('mouseup', endKnobDrag); }
+        function updateKnobDisplays() {
+            if (!isPoweredOn) return;
+            const ch = channels[activeChannel];
+            const vPosEl = document.getElementById('val-vert-pos');
+            const vScaleEl = document.getElementById('val-vert-scale');
+            const hPosEl = document.getElementById('val-hor-pos');
+            const hScaleEl = document.getElementById('val-hor-scale');
+            const trigEl = document.getElementById('val-trig-lvl');
+
+            vPosEl.innerText = ch.offset.toFixed(2) + " V";
+            vScaleEl.innerText = ch.scale.toFixed(2) + " V/";
+            
+            const tScale = availableTimeScales[timebase.scaleIndex].val;
+            const tDelay = timebase.offset * tScale;
+            let tDelayStr = tDelay.toFixed(2) + " s";
+            if (Math.abs(tDelay) < 0.001) tDelayStr = (tDelay * 1000000).toFixed(2) + " us";
+            else if (Math.abs(tDelay) < 1) tDelayStr = (tDelay * 1000).toFixed(2) + " ms";
+            
+            hPosEl.innerText = tDelayStr;
+            hScaleEl.innerText = availableTimeScales[timebase.scaleIndex].text + "/";
+            trigEl.innerText = trigger.level.toFixed(2) + " V";
+            vPosEl.style.color = ch.color; vScaleEl.style.color = ch.color;
+        }
+
+        function onKnobDrag(e) {
+            if (!dragTarget) return;
+            const deltaY = startY - e.clientY;
+            if (Math.abs(deltaY) > 5) {
+                const direction = deltaY > 0 ? 1 : -1;
+                playTick();
+                const knobElem = document.getElementById('knob-' + dragTarget.replace(/[A-Z]/g, m => "-" + m.toLowerCase()));
+                if(knobElem) {
+                    const currentRot = knobElem.style.transform ? parseInt(knobElem.style.transform.replace('rotate(', '')) : 0;
+                    knobElem.style.transform = `rotate(${currentRot + (direction * 10)}deg)`;
+                }
+                const ch = channels[activeChannel];
+                if(dragTarget === 'vertPos') ch.offset += (direction * 0.1 * ch.scale);
+                if(dragTarget === 'vertScale') ch.scale *= (direction > 0 ? 0.9 : 1.1);
+                if(dragTarget === 'horPos') timebase.offset += (direction * 0.1);
+                if(dragTarget === 'horScale' && Math.random()>0.5) timebase.scaleIndex = Math.max(0, Math.min(availableTimeScales.length-1, timebase.scaleIndex - direction));
+                if(dragTarget === 'trigLvl') trigger.level += (direction * 0.1);
+                startY = e.clientY;
+                updateKnobDisplays();
+            }
+        }
+        function endKnobDrag() { dragTarget = null; document.removeEventListener('mousemove', onKnobDrag); document.removeEventListener('mouseup', endKnobDrag); if (!isRunning) draw(); }
+        
+        // --- Init ---
+        setTimeout(() => { 
+            resizeCanvas(); 
+            toggleChannel(1); 
+            document.getElementById('help-modal').classList.remove('hidden'); 
+            attachTooltipListeners(); 
+            updateKnobDisplays(); 
+        }, 100);
+
+        // --- Mouse Handling ---
+        function handleCanvasClick(e) {
+            if (!isPoweredOn) return;
+            if (!features.cursor) return;
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            if (Math.abs(x - cursors.x1) < 20) {
+                cursors.dragging = 'x1';
+            } else if (Math.abs(x - cursors.x2) < 20) {
+                cursors.dragging = 'x2';
+            } else {
+                return;
+            }
+            document.addEventListener('mousemove', onCanvasMove);
+            document.addEventListener('mouseup', onCanvasUp);
+        }
+        
+        function onCanvasMove(e) {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            if (cursors.dragging) {
+                cursors[cursors.dragging] = Math.max(0, Math.min(canvas.width, x));
+                if (!isRunning) draw(); 
+            }
+        }
+        
+        function onCanvasUp() {
+            cursors.dragging = null;
+            document.removeEventListener('mousemove', onCanvasMove);
+            document.removeEventListener('mouseup', onCanvasUp);
+        }
+
+    </script>
+</body>
+</html>
